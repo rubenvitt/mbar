@@ -3,7 +3,7 @@
 use mbar_core::animation::Curve;
 use mbar_core::command::{
     bre_to_regex, parse, AddCommand, Command, MenuBarAction, MonitorMode, Placement, QueryTarget,
-    Selector, SetToken, Tokens,
+    Selector, SetToken, SwapAction, Tokens,
 };
 
 fn argv(a: &[&str]) -> Vec<String> {
@@ -729,6 +729,23 @@ fn extensions() {
     );
     assert_eq!(p(&["--menubar", "on"]), vec![Command::MenuBar(None)]);
     assert_eq!(p(&["--menubar"]), vec![Command::MenuBar(None)]);
+    assert_eq!(
+        p(&["--swap"]),
+        vec![Command::Swap(Some(SwapAction::Toggle))]
+    );
+    assert_eq!(
+        p(&["--swap", "toggle"]),
+        vec![Command::Swap(Some(SwapAction::Toggle))]
+    );
+    assert_eq!(
+        p(&["--swap", "native"]),
+        vec![Command::Swap(Some(SwapAction::Native))]
+    );
+    assert_eq!(
+        p(&["--swap", "bar"]),
+        vec![Command::Swap(Some(SwapAction::Bar))]
+    );
+    assert_eq!(p(&["--swap", "on"]), vec![Command::Swap(None)]);
 }
 
 #[test]

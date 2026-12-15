@@ -809,6 +809,12 @@ pub(crate) fn install(lua: &Lua, st: &Shared) -> Result<Table> {
     reg(lua, &m, "menu", st, |_, st, v: Value| {
         emit(st, vec!["--menu".into(), token_of(&v)?])
     })?;
+    reg(lua, &m, "swap", st, |_, st, mode: Option<String>| {
+        // Always explicit: a bare `--swap` would take the next queued command as its
+        // argument (Mode B batch line).
+        let mode = mode.unwrap_or_else(|| "toggle".to_string());
+        emit(st, vec!["--swap".to_string(), mode])
+    })?;
     reg(lua, &m, "reload", st, |_, st, path: Option<String>| {
         let mut argv = vec!["--reload".to_string()];
         argv.extend(path);

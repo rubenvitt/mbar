@@ -452,6 +452,11 @@ function mbar.update() end
 ---@param index integer|string
 function mbar.menu(index) end
 
+---Trades the bars for the native menu bar and back (`--swap`). `"native"` hides the bars
+---and shows the menu bar, `"bar"` brings the bars back, `"toggle"` (default) switches.
+---@param mode? "native"|"bar"|"toggle"
+function mbar.swap(mode) end
+
 ---Reloads the config (optionally from another path).
 ---@param path? string
 function mbar.reload(path) end

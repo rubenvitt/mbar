@@ -61,6 +61,55 @@ fn window_properties() {
 }
 
 #[test]
+fn swap_trades_bars_for_native_menu_bar() {
+    let mut h = H::new();
+    // The native menu bar is auto-hidden (as with `hide_menubar=on`).
+    h.res.menu_bar_visible = false;
+    h.input(Input::Timer);
+    let (rsp, fx) = h.msg_fx(&["--swap"]);
+    assert_eq!(rsp.as_deref(), Some(""));
+    assert_eq!(
+        platform(&fx),
+        vec![PlatformRequest::SetMenuBarHidden(false)]
+    );
+    assert!(h.rt.model.bars.iter().all(|b| b.hidden));
+    assert!(h.last_frame.windows[0].frame.y < 0.0);
+    // The platform shows the menu bar; toggling back restores auto-hide and the bars.
+    h.res.menu_bar_visible = true;
+    let (_, fx) = h.msg_fx(&["--swap", "toggle"]);
+    assert_eq!(platform(&fx), vec![PlatformRequest::SetMenuBarHidden(true)]);
+    assert!(h.rt.model.bars.iter().all(|b| !b.hidden));
+    assert!(h.last_frame.windows[0].frame.y >= 0.0);
+    // `native` twice keeps the state from before the first one.
+    h.res.menu_bar_visible = false;
+    h.msg(&["--swap", "native"]);
+    h.res.menu_bar_visible = true;
+    h.msg(&["--swap", "native"]);
+    let (_, fx) = h.msg_fx(&["--swap", "bar"]);
+    assert_eq!(platform(&fx), vec![PlatformRequest::SetMenuBarHidden(true)]);
+    // A menu bar that was shown before the swap stays shown afterwards.
+    h.msg(&["--swap", "native"]);
+    let (_, fx) = h.msg_fx(&["--swap", "bar"]);
+    assert_eq!(
+        platform(&fx),
+        vec![PlatformRequest::SetMenuBarHidden(false)]
+    );
+    // Bars shown by other means end the swap: the next toggle hides them again.
+    h.msg(&["--swap", "native"]);
+    h.msg(&["--bar", "hidden=off"]);
+    let (_, fx) = h.msg_fx(&["--swap"]);
+    assert_eq!(
+        platform(&fx),
+        vec![PlatformRequest::SetMenuBarHidden(false)]
+    );
+    assert!(h.rt.model.bars.iter().all(|b| b.hidden));
+    assert_eq!(
+        h.msg(&["--swap", "on"]),
+        "[!] Swap: Invalid argument, expected 'native', 'bar' or 'toggle'\n"
+    );
+}
+
+#[test]
 fn platform_commands() {
     let mut h = H::new();
     let (rsp, fx) = h.msg_fx(&[
