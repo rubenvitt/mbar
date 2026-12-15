@@ -514,6 +514,7 @@ fn gen_message(r: &mut Rng) -> Vec<String> {
                     r.pick(&[
                         "--menu",
                         "--menubar",
+                        "--swap",
                         "--monitor",
                         "--hotload",
                         "--bogus",

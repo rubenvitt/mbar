@@ -26,7 +26,7 @@ use crate::animation::{self, AnimStep, Animator};
 use crate::bar::{BarState, DISPLAY_MAIN};
 use crate::command::{
     self, AddCommand, Command, MenuBarAction, MonitorMode, Placement, QueryTarget, Selector,
-    SetToken,
+    SetToken, SwapAction,
 };
 use crate::event::{self, AppendResult, BarSpace, EventInfo, EventKind, ScrollThrottle};
 use crate::geometry::{Point, Rect};
@@ -234,6 +234,9 @@ pub struct Runtime {
     /// Front app menus (app_menu extension).
     menu_app: String,
     menu_titles: Vec<String>,
+    /// `--swap native` is active: the native menu bar's auto-hide state from before the
+    /// swap, restored by `--swap bar`.
+    swap_restore: Option<bool>,
     /// The current message sends no reply (`--exit`).
     no_reply: bool,
     /// `--monitor` executed by the current message (merged mode; extension).
@@ -366,6 +369,7 @@ impl Runtime {
             monitor_stats: false,
             menu_app: String::new(),
             menu_titles: Vec::new(),
+            swap_restore: None,
             no_reply: false,
             monitor_req: None,
             lua_total_us: 0,
@@ -1042,6 +1046,11 @@ impl Runtime {
                         );
                     }
                 }
+                false
+            }
+            Command::Swap(Some(action)) => self.swap(action, effects, res),
+            Command::Swap(None) => {
+                rsp.push_str("[!] Swap: Invalid argument, expected 'native', 'bar' or 'toggle'\n");
                 false
             }
             Command::Borders { pairs, malformed } => {
@@ -3068,6 +3077,40 @@ impl Runtime {
             }
         }
         self.model.bar_needs_update = true;
+    }
+
+    /// `--swap` (extension): trades the bars for the native menu bar and back. `Native`
+    /// hides every bar and turns the menu bar's auto-hide off; `Bar` shows the bars and puts
+    /// auto-hide back to what it was before. A reload (which shows the bars again) ends the
+    /// swap, so `Toggle` looks at the bars, not only at the remembered state. Returns the
+    /// refresh flag.
+    fn swap(
+        &mut self,
+        action: SwapAction,
+        effects: &mut Vec<Effect>,
+        res: &mut dyn Resources,
+    ) -> bool {
+        let native = self.swap_restore.is_some() && self.model.bar.any_bar_hidden;
+        let to_native = match action {
+            SwapAction::Native => true,
+            SwapAction::Bar => false,
+            SwapAction::Toggle => !native,
+        };
+        if to_native {
+            if !native {
+                self.swap_restore = Some(!res.menu_bar_visible());
+            }
+            self.set_hidden(None, true);
+            effects.push(Effect::Platform(PlatformRequest::SetMenuBarHidden(false)));
+        } else {
+            let restore = self
+                .swap_restore
+                .take()
+                .unwrap_or(self.model.bar.hide_menubar || !res.menu_bar_visible());
+            self.set_hidden(None, false);
+            effects.push(Effect::Platform(PlatformRequest::SetMenuBarHidden(restore)));
+        }
+        true
     }
 
     /// `popup_exclusive` (extension): close every open popup except `id`'s and those of

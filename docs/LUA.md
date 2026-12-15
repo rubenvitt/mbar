@@ -202,6 +202,7 @@ Names in the `name` parameter may also be item objects (anything with a `.name`)
 | `mbar.hotload(bool)` | `--hotload on\|off` | |
 | `mbar.update()` | `--update` | |
 | `mbar.menu(index)` | `--menu <index\|title>` | |
+| `mbar.swap(mode?)` | `--swap [native\|bar\|toggle]` | Without `mode`: toggle. |
 | `mbar.reload(path?)` | `--reload [<path>]` | |
 | `mbar.command(...)` | the arguments, verbatim | Escape hatch (`--move`, `--rename`, `--clone`, ...). Sent immediately, returns the response. |
 | `mbar.json.decode(s)` / `mbar.json.encode(v)` | – | `null` decodes to nil; sequences encode as arrays. |
@@ -573,7 +574,7 @@ end)
   subscribed event) run in bounded batches between IPC requests, timers and
   frames, so a handler that re-triggers its own event burns CPU like the
   equivalent shell script would, but the bar stays responsive.
-* New: `mbar.provider`, `mbar.borders`, `mbar.menu`, `mbar.command`, `mbar.flush`,
+* New: `mbar.provider`, `mbar.borders`, `mbar.menu`, `mbar.swap`, `mbar.command`, `mbar.flush`,
   `mbar.json`, `script = function` / `click_script = function` properties,
   list values (`space = { 1, 2 }`) and the positional value convention
   (`image = { "app.Safari", scale = 0.5 }`).

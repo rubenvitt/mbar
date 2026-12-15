@@ -365,6 +365,7 @@ Animations, see https://felixkratz.github.io/SketchyBar/config/animations\n\
 Menus (mbar)\n\
 \x20     --menu <index|title>       \tOpen a menu of the front application\n\
 \x20     --menubar hide|show|toggle \tAuto-hide the native menu bar\n\
+\x20     --swap [native|bar|toggle] \tSwap the bars for the native menu bar and back\n\
 \n\
 Window borders (mbar), JankyBorders keys, see docs/EXTENSIONS.md\n\
 \x20     --borders <key>=<value> ... <key>=<value>\n\

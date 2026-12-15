@@ -202,6 +202,8 @@ fn set_bar_default_remove_and_empty_tables() {
         mbar.hotload(true)
         mbar.update()
         mbar.menu(0)
+        mbar.swap()
+        mbar.swap("native")
         mbar.trigger("my_event", { INFO = { a = 1 }, FOO = "bar", N = 3 })
         mbar.push("g", 0.5, { 0.25, 1 })
         mbar.provider("cpu", { "cpu", format = "{percent}%", freq = 2 })
@@ -228,6 +230,10 @@ fn set_bar_default_remove_and_empty_tables() {
             "--update",
             "--menu",
             "0",
+            "--swap",
+            "toggle",
+            "--swap",
+            "native",
             "--trigger",
             "my_event",
             "FOO=bar",

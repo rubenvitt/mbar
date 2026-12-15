@@ -102,6 +102,17 @@ pub enum MenuBarAction {
     Toggle,
 }
 
+/// `--swap [native|bar|toggle]` (extension): trade the bars for the native menu bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwapAction {
+    /// Hide every bar and show the native menu bar.
+    Native,
+    /// Show the bars again and restore the menu bar's previous auto-hide state.
+    Bar,
+    /// `Native` while the bars are shown, `Bar` while the native menu bar is.
+    Toggle,
+}
+
 /// `--add <type> <name> <position> [args…]` (Mode B). Missing tokens are `""`. For
 /// brackets the members are `position` followed by `args`; for graph/slider `args[0]` is the
 /// width (missing → 0).
@@ -205,6 +216,9 @@ pub enum Command {
     Menu(String),
     /// Extension `--menubar hide|show|toggle` (`None` = invalid argument).
     MenuBar(Option<MenuBarAction>),
+    /// Extension `--swap [native|bar|toggle]` (missing → `toggle`; `None` = invalid
+    /// argument).
+    Swap(Option<SwapAction>),
     /// Extension `--borders k=v …` (Mode A like `--bar`, JankyBorders keys,
     /// `docs/spec/borders.md` §2.3); `malformed` →
     /// `[!] Borders: Expected <key>=<value> pair, but got: '<tok>'\n`.
@@ -463,6 +477,12 @@ fn batch_command(command: &str, line: &[&str]) -> Command {
             Some("hide") => Some(MenuBarAction::Hide),
             Some("show") => Some(MenuBarAction::Show),
             Some("toggle") => Some(MenuBarAction::Toggle),
+            _ => None,
+        }),
+        "--swap" => Command::Swap(match line.first().copied() {
+            None | Some("toggle") => Some(SwapAction::Toggle),
+            Some("native") => Some(SwapAction::Native),
+            Some("bar") => Some(SwapAction::Bar),
             _ => None,
         }),
         other => Command::UnknownDomain(other.to_string()),
