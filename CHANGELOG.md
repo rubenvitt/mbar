@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/rubenvitt/mbar/compare/v0.9.0...v0.10.0) (2026-12-15)
+
+
+### Features
+
+* swap the bars for the native menu bar (--swap) ([#34](https://github.com/rubenvitt/mbar/issues/34)) ([7364050](https://github.com/rubenvitt/mbar/commit/736405047757fd746960b89f76f1499a722199c0))
+
 ## [0.9.0](https://github.com/rubenvitt/mbar/compare/v0.8.1...v0.9.0) (2026-11-10)
 
 
