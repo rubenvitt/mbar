@@ -21,6 +21,7 @@ mod ipc;
 mod logging;
 mod platform;
 mod scripts;
+mod service;
 mod signals;
 mod updater;
 
@@ -79,6 +80,8 @@ fn main() {
         }
         Mode::Client(args) => std::process::exit(client::run(&bar_name, &args)),
         Mode::Daemon(opts) => daemon::run(bar_name, opts),
+        Mode::Restart => std::process::exit(service::restart(&bar_name)),
+        Mode::OpenApp => std::process::exit(service::open_app()),
     }
 }
 
@@ -98,6 +101,10 @@ enum Mode {
     Error(&'static str),
     Client(Vec<String>),
     Daemon(DaemonOptions),
+    /// `--restart` (extension): restart the bar's login item through launchd.
+    Restart,
+    /// `--app` / `--ui` / `--settings` (extension): open the management window of mbar.app.
+    OpenApp,
 }
 
 /// `argv[1..]`, or nothing when the process was exec'd with `argc == 0` (allowed on
@@ -125,6 +132,8 @@ fn dispatch(args: &[OsString]) -> Mode {
         "-h" | "--help" => Mode::Help,
         "-m" | "--message" => Mode::Client(lossy_args(&args[1..])),
         "-c" | "--config" | "--headless" => parse_daemon_options(args),
+        "--restart" if args.len() == 1 => Mode::Restart,
+        "--app" | "--ui" | "--settings" if args.len() == 1 => Mode::OpenApp,
         _ => Mode::Client(lossy_args(args)),
     }
 }
@@ -374,6 +383,10 @@ Window borders (mbar), JankyBorders keys, see docs/EXTENSIONS.md\n\
 Reloading the config\n\
 \x20     --hotload <boolean>        \tEnable or disable the config hotloader\n\
 \x20     --reload [optional: <path>]\tReload the current or the given config\n\
+\n\
+mbar.app (mbar)\n\
+\x20     --restart                  \tRestart the bar (its login item)\n\
+\x20     --app                      \tOpen the mbar.app window (also --ui, --settings)\n\
 \n"
     )
 }
@@ -393,6 +406,15 @@ mod tests {
     #[test]
     fn dispatch_modes() {
         assert_eq!(dispatch(&[]), Mode::Daemon(DaemonOptions::default()));
+        assert_eq!(dispatch(&os(&["--restart"])), Mode::Restart);
+        for a in ["--app", "--ui", "--settings"] {
+            assert_eq!(dispatch(&os(&[a])), Mode::OpenApp);
+        }
+        // Only alone: with more arguments they go to the daemon like any other token.
+        assert_eq!(
+            dispatch(&os(&["--restart", "x"])),
+            Mode::Client(s(&["--restart", "x"]))
+        );
         assert_eq!(dispatch(&os(&["-v"])), Mode::Version);
         assert_eq!(dispatch(&os(&["--version", "x"])), Mode::Version);
         assert_eq!(dispatch(&os(&["-h"])), Mode::Help);
@@ -463,7 +485,8 @@ mod tests {
     fn help_mentions_argv0() {
         let h = help_text("/x/mbar", "mbar");
         assert!(h.starts_with("Usage: /x/mbar [options]\n\nStartup: \n"));
-        assert!(h.ends_with("config\n\n"));
+        assert!(h.ends_with("--settings)\n\n"));
+        assert!(h.contains("\n      --restart "));
         assert!(h.contains("--headless"));
         assert!(h.contains("~/.config/mbar/init.lua"));
         assert!(h.contains("\n      --borders <key>=<value> ... <key>=<value>\n"));

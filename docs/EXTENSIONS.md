@@ -22,6 +22,8 @@ connects to AeroSpace only when a config uses them. The
 | `--menubar hide\|show\|toggle` | Sets macOS "Automatically hide and show the menu bar" (`_HIHideMenuBar`) and notifies the system. |
 | `--swap [native\|bar\|toggle]` | Trades the bars for the native menu bar and back, e.g. from a hotkey. `native` hides every bar (like `--bar hidden=on`) and turns macOS's menu-bar auto-hide off, so the native menu bar stays on screen. `bar` shows the bars again and puts auto-hide back to its state from before the swap. `toggle` (also without an argument, when `--swap` is the last command of the message) switches between the two. Bars shown by other means (`--bar hidden=off`, `--reload`) end the swap. |
 | `--reload` | Reloads the config (SketchyBar has this as `--hotload`-adjacent behaviour; mbar exposes it explicitly). |
+| `--restart` | Only as the sole argument, handled by the client itself: restarts the default bar's login item (`launchctl kickstart -k gui/<uid>/dev.rubeen.mbar`), also when the daemon hangs. Fails with `[!] Restart: …` (exit 1) when the login item is not loaded or for another bar name. macOS only. |
+| `--app` (also `--ui`, `--settings`) | Only as the sole argument, handled by the client itself: opens the mbar.app window (`open -b dev.rubeen.mbar`; a running bar forwards the reopen to the window). macOS only. |
 | `-h`, `--help` (as `mbar`) | Invoked under any name other than `sketchybar`, the help lists mbar's config locations, `--headless` and the extensions above (and `--clone` in the order the code reads it). Invoked as `sketchybar` (e.g. a `sketchybar -> mbar` symlink), it prints SketchyBar's `misc/help.h` verbatim (`cli.md` §1.3), just as `-v` prints `sketchybar-v2.24.0`. |
 
 ### `--query stats`
