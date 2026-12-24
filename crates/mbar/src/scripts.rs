@@ -47,6 +47,14 @@ pub const MAX_CAPTURE: usize = 4 << 20;
 /// Process groups (= leader pids) of spawned children that may still have members.
 static GROUPS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
+/// Spawned children whose shell has not been reaped yet (diagnostics for spawn errors).
+static RUNNING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Children spawned by [`spawn`] that are still running.
+pub fn running() -> usize {
+    RUNNING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Tracked groups beyond which a spawn first drops the empty ones.
 const GROUP_PRUNE_AT: usize = 64;
 
@@ -140,6 +148,7 @@ pub fn spawn(
     };
     let mut child = cmd.spawn()?;
     let pid = child.id();
+    RUNNING.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     track_group(pid);
     watchdog::watch(pid, std::time::Instant::now() + timeout);
     let (reader, mut notify) = match (child.stdout.take(), wake) {
@@ -166,6 +175,7 @@ pub fn spawn(
             wait_exited_no_reap(pid);
             watchdog::unwatch(pid);
             let _ = child.wait();
+            RUNNING.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
             forget_group_if_empty(pid);
             if let Some(tx) = notify.as_mut() {
                 let _ = tx.write_all(&[1]);
