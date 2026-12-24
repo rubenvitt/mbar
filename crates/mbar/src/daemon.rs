@@ -44,6 +44,7 @@ pub fn run(bar_name: String, opts: DaemonOptions) -> ! {
             std::process::exit(1);
         }
     };
+    raise_open_file_limit();
     let lock = match acquire_lock(&lock_path) {
         Ok(f) => f,
         Err(LockError::Create) => {
@@ -204,6 +205,38 @@ fn acquire_lock(path: &Path) -> Result<File, LockError> {
     Ok(file)
 }
 
+/// Upper bound for the raised soft `RLIMIT_NOFILE` (macOS rejects values above
+/// `OPEN_MAX`, 10240, even when the hard limit is unlimited).
+const NOFILE_TARGET: libc::rlim_t = 10240;
+
+/// Raises the soft open-file limit towards [`NOFILE_TARGET`]. launchd starts agents with
+/// a soft limit of 256; every running `mbar.exec` with a callback holds three
+/// descriptors (pipe, wake socket pair) until its shell exits, so a burst of slow commands
+/// (network calls after wake) used to fail with `Too many open files` (EMFILE).
+fn raise_open_file_limit() {
+    // SAFETY: `getrlimit`/`setrlimit` with a valid out-/in-pointer.
+    unsafe {
+        let mut lim: libc::rlimit = std::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) != 0 {
+            return;
+        }
+        let target = NOFILE_TARGET.min(lim.rlim_max);
+        if lim.rlim_cur >= target {
+            return;
+        }
+        let old = lim.rlim_cur;
+        lim.rlim_cur = target;
+        if libc::setrlimit(libc::RLIMIT_NOFILE, &lim) == 0 {
+            log::debug!("open file limit raised from {old} to {target}");
+        } else {
+            log::warn!(
+                "cannot raise the open file limit from {old}: {}",
+                std::io::Error::last_os_error()
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +258,17 @@ mod tests {
             acquire_lock(Path::new("/nonexistent-dir/x.lock")).unwrap_err(),
             LockError::Create
         );
+    }
+
+    #[test]
+    fn open_file_limit_is_raised() {
+        super::raise_open_file_limit();
+        // SAFETY: valid out-pointer.
+        let lim = unsafe {
+            let mut lim: libc::rlimit = std::mem::zeroed();
+            assert_eq!(libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim), 0);
+            lim
+        };
+        assert!(lim.rlim_cur >= super::NOFILE_TARGET.min(lim.rlim_max));
     }
 }

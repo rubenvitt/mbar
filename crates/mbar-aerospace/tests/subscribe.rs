@@ -238,6 +238,32 @@ fn cli_fallback_streams_lines_and_drop_kills_the_child() {
 }
 
 #[test]
+fn drop_is_prompt_when_another_process_group_holds_the_cli_pipe() {
+    // Stands in for a write end leaked into an unrelated process (on macOS `std` sets
+    // FD_CLOEXEC on new pipes only after creating them): killing the CLI's process
+    // group does not close the pipe, so the reader must notice the stop by itself.
+    let path = temp_path(".sock");
+    let _server = FakeServer::start(
+        &path,
+        Spec {
+            handshake: Handshake::Version(7),
+            ..Spec::default()
+        },
+    );
+    let cli = fake_cli(&format!(
+        "MSG='{MODE_MAIN}' perl -e 'setpgrp(0, 0); $| = 1; print \"$ENV{{MSG}}\\n\"; sleep 30' &\n\
+         sleep 30"
+    ));
+    let mut c = config(&path, Some(cli.path()));
+    c.initial_backoff = Duration::from_secs(10);
+    let mut h = start(c);
+    assert!(h.status().connected);
+    // Printed only after the helper left the CLI's process group.
+    assert_eq!(h.event(), mode_main());
+    assert!(h.stop() < Duration::from_secs(2));
+}
+
+#[test]
 fn cli_without_subscribe_reports_an_error() {
     let path = temp_path(".sock");
     let _server = FakeServer::start(

@@ -133,7 +133,14 @@ impl ImageStore {
                 return self.info(id);
             }
         }
-        let (image, lw, lh) = match Self::decode_imageio(&resolved) {
+        // SVG goes straight to AppKit: ImageIO cannot decode it and logs a "could not
+        // find plugin" error for every attempt.
+        let decoded = if is_svg(&resolved) {
+            None
+        } else {
+            Self::decode_imageio(&resolved)
+        };
+        let (image, lw, lh) = match decoded {
             Some(image) => {
                 let (w, h) = (CGImage::width(Some(&image)), CGImage::height(Some(&image)));
                 (image, w as f32, h as f32)
@@ -383,4 +390,11 @@ impl ImageStore {
         h.write(&self.scratch);
         Some(h.finish())
     }
+}
+
+/// `path` names an SVG file (by extension, case-insensitive).
+fn is_svg(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
 }

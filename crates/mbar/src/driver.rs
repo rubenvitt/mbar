@@ -673,7 +673,10 @@ impl Driver {
             }
         });
         if let Err(e) = r {
-            log::warn!("lua: exec failed: {e}");
+            log::warn!(
+                "lua: exec failed: {e} ({} commands still running)",
+                scripts::running()
+            );
         }
     }
 

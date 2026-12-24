@@ -14,12 +14,16 @@
 //! handshake and then closes keeps backing off instead of flapping every second.
 //!
 //! A blocked read is woken by [`Subscription`]'s drop, which shuts the socket down (or
-//! kills the CLI child); there is no periodic wakeup.
+//! kills the CLI child). The CLI pipe is additionally polled with a short timeout that
+//! re-checks the stop flag: on macOS, `std` creates pipes with `pipe()` + `FD_CLOEXEC`,
+//! so a process spawned concurrently by another thread can inherit the write end and
+//! keep the pipe open after the child's process group is gone.
 
 use std::io::{self, BufRead, BufReader, Read};
 use std::net::Shutdown;
+use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::net::UnixStream;
-use std::process::{Child, Stdio};
+use std::process::{Child, ChildStdout, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -34,6 +38,9 @@ use crate::{cli, Config, Failure};
 /// which wakes the blocked read at once; a timeout just re-checks the stop flag and keeps
 /// waiting (AeroSpace may stay silent for hours).
 const SAFETY_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How often a blocked read of the CLI's stdout re-checks the stop flag.
+const CLI_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// The arguments of the subscribe request.
 const SUBSCRIBE_ARGS: [&str; 2] = ["subscribe", "--all"];
@@ -401,7 +408,10 @@ impl Worker {
         let mut connected = false;
         let mut read_error = None;
         if let Some(stdout) = stdout {
-            let mut reader = BufReader::new(stdout);
+            let mut reader = BufReader::new(StoppableRead {
+                pipe: stdout,
+                shared: self.shared.clone(),
+            });
             let mut line = Vec::new();
             loop {
                 line.clear();
@@ -474,5 +484,43 @@ impl Worker {
             error = format!("{reason}; {error}");
         }
         Outcome { connected, error }
+    }
+}
+
+/// The CLI's stdout, read with a [`poll`](libc::poll) timeout so that a stop ends the
+/// read even when the pipe stays open (see the module docs).
+struct StoppableRead {
+    pipe: ChildStdout,
+    shared: Arc<Shared>,
+}
+
+impl Read for StoppableRead {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let fd: RawFd = self.pipe.as_raw_fd();
+        let timeout_ms = libc::c_int::try_from(CLI_POLL_INTERVAL.as_millis()).unwrap_or(100);
+        loop {
+            if self.shared.stopped() {
+                return Err(io::Error::other("stopped"));
+            }
+            let mut pfd = libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: `pfd` is a valid pollfd for the duration of the call; `fd` is owned
+            // by `self.pipe`, which outlives it.
+            let n = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+            if n < 0 {
+                let e = io::Error::last_os_error();
+                if e.kind() == io::ErrorKind::Interrupted {
+                    continue;
+                }
+                return Err(e);
+            }
+            if n > 0 {
+                // Readable, hung up or failed: `read` returns the data, EOF or the error.
+                return self.pipe.read(buf);
+            }
+        }
     }
 }
