@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/rubenvitt/mbar/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* mbar --restart/--app, fix EMFILE bursts and AeroSpace stop hang ([#36](https://github.com/rubenvitt/mbar/issues/36)) ([0fe0652](https://github.com/rubenvitt/mbar/commit/0fe06527ac88a84fc6fc22c8b3ca15e761be8633))
+
 ## [0.10.0](https://github.com/rubenvitt/mbar/compare/v0.9.0...v0.10.0) (2026-12-15)
 
 
